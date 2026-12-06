@@ -101,6 +101,8 @@ export function AdminProvider({ children }) {
     }));
   };
 
+
+
   // Pro Applications
   const reviewApplication = (appId, decision) => {
     const app = state.proApplications.find((a) => a.id === appId);
@@ -136,6 +138,8 @@ export function AdminProvider({ children }) {
         : `${app.name} application marked ${decision}`
     );
   };
+
+  
 
   // Services & Packages
   const toggleServiceActive = (slug) => {
