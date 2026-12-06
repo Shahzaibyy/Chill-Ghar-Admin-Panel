@@ -1,0 +1,18 @@
+[package]
+name = "chill-ghar-admin"
+version = "1.0.0"
+description = "Chill Ghar Operations & Admin Desktop Console"
+authors = ["Chill Ghar"]
+edition = "2021"
+
+[lib]
+name = "chill_ghar_admin_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

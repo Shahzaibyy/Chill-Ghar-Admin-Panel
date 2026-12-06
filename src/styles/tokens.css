@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light;
+
+  /* Chill Ghar Brand Tokens (mirrored from website) */
+  --violet-50: #f4f1ff;
+  --violet-100: #e8e2ff;
+  --violet-200: #d2c7ff;
+  --violet-300: #b3a1ff;
+  --violet-400: #8c70fa;
+  --violet-500: #5b3df5;
+  --violet-600: #4a2bdc;
+  --violet-700: #3a20b5;
+  --violet-800: #2b1887;
+  --ink: #1f1a3d;
+  --ink-900: #16122d;
+  --ink-800: #27214d;
+  --sun: #ffc83d;
+  --sun-soft: #fff1c7;
+  --mist: #f6f4ff;
+  --paper: #ffffff;
+  --coral: #ff5a4e;
+  --coral-soft: #ffe8e6;
+  --ok: #178a5b;
+  --ok-soft: #dcf5ea;
+  --info: #2563eb;
+  --info-soft: #e6f0ff;
+
+  --text: var(--ink);
+  --text-soft: #5a5578;
+  --text-muted: #7e789c;
+  --line: #e4def7;
+  --line-strong: #d0c6f0;
+
+  --squircle: 22.37%;
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+
+  --shadow-lift: 0 18px 38px -18px rgba(91, 61, 245, 0.45);
+  --shadow-soft: 0 8px 24px -14px rgba(31, 26, 61, 0.2);
+  --shadow-card: 0 2px 10px -4px rgba(31, 26, 61, 0.06);
+
+  --font-display: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --sidebar-w: 256px;
+  --topbar-h: 64px;
+}
