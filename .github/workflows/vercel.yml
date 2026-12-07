@@ -1,115 +1,115 @@
-# .github/workflows/vercel.yml
-# GitHub Actions workflow to lint, build, and deploy this Vite + React app to Vercel.
+# # .github/workflows/vercel.yml
+# # GitHub Actions workflow to lint, build, and deploy this Vite + React app to Vercel.
 
-name: Vercel Deployment
+# name: Vercel Deployment
 
-on:
-  # Run a production deploy whenever code is pushed or merged into main
-  push:
-    branches:
-      - main
-  # Run a preview deploy whenever a pull request is opened or updated
-  pull_request:
-    branches:
-      - main
+# on:
+#   # Run a production deploy whenever code is pushed or merged into main
+#   push:
+#     branches:
+#       - main
+#   # Run a preview deploy whenever a pull request is opened or updated
+#   pull_request:
+#     branches:
+#       - main
 
-# Global environment variables required by the Vercel CLI.
-# Store these in GitHub: Repo Settings -> Secrets and variables -> Actions.
-env:
-  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}           # Vercel personal/team access token
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}         # Found in .vercel/project.json after running `vercel link`
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }} # Found in .vercel/project.json after running `vercel link`
+# # Global environment variables required by the Vercel CLI.
+# # Store these in GitHub: Repo Settings -> Secrets and variables -> Actions.
+# env:
+#   VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}           # Vercel personal/team access token
+#   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}         # Found in .vercel/project.json after running `vercel link`
+#   VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }} # Found in .vercel/project.json after running `vercel link`
 
-jobs:
-  # ---------------------------------------------------------------------------
-  # Job 1: Preview Deployment (runs on Pull Requests)
-  # ---------------------------------------------------------------------------
-  deploy-preview:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      # 1. Check out the repository code
-      - name: Checkout repository
-        uses: actions/checkout@v4
+# jobs:
+#   # ---------------------------------------------------------------------------
+#   # Job 1: Preview Deployment (runs on Pull Requests)
+#   # ---------------------------------------------------------------------------
+#   deploy-preview:
+#     if: github.event_name == 'pull_request'
+#     runs-on: ubuntu-latest
+#     steps:
+#       # 1. Check out the repository code
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
 
-      # 2. Set up Node.js and cache npm dependencies using package-lock.json
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
+#       # 2. Set up Node.js and cache npm dependencies using package-lock.json
+#       - name: Setup Node.js
+#         uses: actions/setup-node@v4
+#         with:
+#           node-version: 20
+#           cache: npm
 
-      # 3. Install dependencies and run ESLint before building
-      - name: Install dependencies & lint
-        run: |
-          npm ci
-          npm run lint
+#       # 3. Install dependencies and run ESLint before building
+#       - name: Install dependencies & lint
+#         run: |
+#           npm ci
+#           npm run lint
 
-      # 4. Install the Vercel CLI (pin a specific major version in production for stability)
-      - name: Install Vercel CLI
-        run: npm install -g vercel@41
+#       # 4. Install the Vercel CLI (pin a specific major version in production for stability)
+#       - name: Install Vercel CLI
+#         run: npm install -g vercel@41
 
-      # 5. Pull Vercel project settings and "preview" environment variables
-      - name: Pull Vercel environment (Preview)
-        run: vercel pull --yes --environment=preview
+#       # 5. Pull Vercel project settings and "preview" environment variables
+#       - name: Pull Vercel environment (Preview)
+#         run: vercel pull --yes --environment=preview
 
-      # 6. Build the project locally using Vercel's build output format
-      - name: Build project artifacts
-        run: vercel build
+#       # 6. Build the project locally using Vercel's build output format
+#       - name: Build project artifacts
+#         run: vercel build
 
-      # 7. Deploy the prebuilt output to a unique Preview URL
-      - name: Deploy to Vercel (Preview)
-        id: deploy
-        run: echo "url=$(vercel deploy --prebuilt)" >> $GITHUB_OUTPUT
+#       # 7. Deploy the prebuilt output to a unique Preview URL
+#       - name: Deploy to Vercel (Preview)
+#         id: deploy
+#         run: echo "url=$(vercel deploy --prebuilt)" >> $GITHUB_OUTPUT
 
-      # 8. Post the Preview URL as a comment on the Pull Request
-      - name: Comment Preview URL on PR
-        uses: actions/github-script@v7
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `Vercel Preview Deployment ready: ${{ steps.deploy.outputs.url }}`
-            })
+#       # 8. Post the Preview URL as a comment on the Pull Request
+#       - name: Comment Preview URL on PR
+#         uses: actions/github-script@v7
+#         with:
+#           script: |
+#             github.rest.issues.createComment({
+#               issue_number: context.issue.number,
+#               owner: context.repo.owner,
+#               repo: context.repo.repo,
+#               body: `Vercel Preview Deployment ready: ${{ steps.deploy.outputs.url }}`
+#             })
 
-  # ---------------------------------------------------------------------------
-  # Job 2: Production Deployment (runs on push to main)
-  # ---------------------------------------------------------------------------
-  deploy-production:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      # 1. Check out the repository code
-      - name: Checkout repository
-        uses: actions/checkout@v4
+#   # ---------------------------------------------------------------------------
+#   # Job 2: Production Deployment (runs on push to main)
+#   # ---------------------------------------------------------------------------
+#   deploy-production:
+#     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+#     runs-on: ubuntu-latest
+#     steps:
+#       # 1. Check out the repository code
+#       - name: Checkout repository
+#         uses: actions/checkout@v4
 
-      # 2. Set up Node.js and cache npm dependencies
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
+#       # 2. Set up Node.js and cache npm dependencies
+#       - name: Setup Node.js
+#         uses: actions/setup-node@v4
+#         with:
+#           node-version: 20
+#           cache: npm
 
-      # 3. Install dependencies and run ESLint before deploying
-      - name: Install dependencies & lint
-        run: |
-          npm ci
-          npm run lint
+#       # 3. Install dependencies and run ESLint before deploying
+#       - name: Install dependencies & lint
+#         run: |
+#           npm ci
+#           npm run lint
 
-      # 4. Install the Vercel CLI
-      - name: Install Vercel CLI
-        run: npm install -g vercel@41
+#       # 4. Install the Vercel CLI
+#       - name: Install Vercel CLI
+#         run: npm install -g vercel@41
 
-      # 5. Pull Vercel project settings and "production" environment variables
-      - name: Pull Vercel environment (Production)
-        run: vercel pull --yes --environment=production
+#       # 5. Pull Vercel project settings and "production" environment variables
+#       - name: Pull Vercel environment (Production)
+#         run: vercel pull --yes --environment=production
 
-      # 6. Build the project artifacts for production
-      - name: Build project artifacts
-        run: vercel build --prod
+#       # 6. Build the project artifacts for production
+#       - name: Build project artifacts
+#         run: vercel build --prod
 
-      # 7. Deploy the prebuilt output to your live Production domain
-      - name: Deploy to Vercel (Production)
-        run: vercel deploy --prebuilt --prod
+#       # 7. Deploy the prebuilt output to your live Production domain
+#       - name: Deploy to Vercel (Production)
+#         run: vercel deploy --prebuilt --prod

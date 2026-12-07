@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   CalendarCheck,
@@ -36,6 +36,27 @@ function AdminShell() {
   const [selectedBookingId, setSelectedBookingId] = useState(null);
   const [showNewBooking, setShowNewBooking] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 768px)');
+    const handleChange = (e) => setIsCompactViewport(e.matches);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  const hasOverlayOpen = mobileNavOpen || showNewBooking || Boolean(selectedBookingId);
+
+  useEffect(() => {
+    if (!hasOverlayOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [hasOverlayOpen]);
 
   const navigateTo = (nextPage) => {
     setPage(nextPage);
@@ -143,7 +164,12 @@ function AdminShell() {
               <Search size={15} />
               <input
                 type="search"
-                placeholder="Search booking ID, customer, phone, service, area..."
+                aria-label="Search booking ID, customer, phone, service, or area"
+                placeholder={
+                  isCompactViewport
+                    ? 'Find booking by ID or customer'
+                    : 'Find booking by ID, customer, phone, service, area'
+                }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
