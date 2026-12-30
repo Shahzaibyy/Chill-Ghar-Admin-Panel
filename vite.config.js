@@ -20,6 +20,13 @@ export default defineConfig({
     watch: {
       ignored: ['**/src-tauri/**'],
     },
+    proxy: {
+      '/api/v1': {
+        target: 'https://chillghar-be-1.onrender.com',
+        changeOrigin: true,
+        secure: true,
+      },
+    },
   },
   envPrefix: ['VITE_', 'TAURI_ENV_*'],
   build: {

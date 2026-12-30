@@ -14,6 +14,8 @@ import {
   Menu,
   X,
   ChevronDown,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import { AdminProvider, useAdmin } from './context/AdminContext';
 import { isTauri } from './lib/tauriBridge';
@@ -27,14 +29,16 @@ import LeadsInbox from './pages/LeadsInbox';
 import Settings from './pages/Settings';
 import BookingDrawer from './components/BookingDrawer';
 import NewBookingModal from './components/NewBookingModal';
+import AdminLoginModal from './components/AdminLoginModal';
 
 function AdminShell() {
-  const { state, toasts } = useAdmin();
+  const { state, toasts, authSession, logoutAdmin, catalogStatus, partnerQueue } = useAdmin();
   const [page, setPage] = useState('overview');
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('all');
   const [selectedBookingId, setSelectedBookingId] = useState(null);
   const [showNewBooking, setShowNewBooking] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
@@ -66,7 +70,9 @@ function AdminShell() {
   const activeJobsCount = state.bookings.filter((b) =>
     ['pending', 'confirmed', 'assigned', 'in_progress'].includes(b.status)
   ).length;
-  const pendingApps = state.proApplications.filter((a) => a.status === 'pending').length;
+  const pendingApps = authSession
+    ? (partnerQueue.status === 'submitted' ? partnerQueue.items.length : 0)
+    : state.proApplications.filter((a) => a.status === 'pending').length;
   const unreadInbox = state.contactMessages.filter((m) => m.status === 'unread').length;
 
   const navGroups = [
@@ -141,7 +147,13 @@ function AdminShell() {
 
         <div className="sidebar__footer">
           <span className="runtime-dot">
-            {isTauri() ? 'Tauri v2 Native' : 'Web Preview Mode'}
+            {authSession
+              ? 'Live API Connected'
+              : catalogStatus === 'live'
+              ? 'Public API Synced'
+              : isTauri()
+              ? 'Tauri v2 Native'
+              : 'Web Preview Mode'}
           </span>
           <span style={{ opacity: 0.75 }}>
             {state.services.length} services · {state.cities.length} cities
@@ -192,6 +204,25 @@ function AdminShell() {
               <ChevronDown size={15} className="select-pill__icon" aria-hidden="true" />
             </div>
 
+            {authSession ? (
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={logoutAdmin}
+                title={`Signed in as ${authSession.email || 'Admin'}`}
+              >
+                <LogOut size={15} /> <span className="btn__label">Sign Out</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setShowLogin(true)}
+              >
+                <LogIn size={15} /> <span className="btn__label">Staff Sign In</span>
+              </button>
+            )}
+
             <button className="btn btn--sun" onClick={() => setShowNewBooking(true)}>
               <Plus size={15} /> <span className="btn__label">New Booking</span>
             </button>
@@ -219,7 +250,13 @@ function AdminShell() {
               onOpenBooking={(id) => setSelectedBookingId(id)}
             />
           )}
-          {page === 'pros' && <Pros search={search} cityFilter={cityFilter} />}
+          {page === 'pros' && (
+            <Pros
+              search={search}
+              cityFilter={cityFilter}
+              onOpenLogin={() => setShowLogin(true)}
+            />
+          )}
           {page === 'services' && <ServicesCatalog search={search} />}
           {page === 'cities' && <Cities />}
           {page === 'leads' && <LeadsInbox />}
@@ -235,6 +272,8 @@ function AdminShell() {
       )}
 
       {showNewBooking && <NewBookingModal onClose={() => setShowNewBooking(false)} />}
+
+      {showLogin && <AdminLoginModal onClose={() => setShowLogin(false)} />}
 
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (

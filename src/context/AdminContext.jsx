@@ -1,7 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SEED_STATE } from '../data/seed';
+import { CATEGORIES } from '../data/catalog';
 import { loadAdminState, saveAdminState } from '../lib/tauriBridge';
 import { randDigits } from '../lib/format';
+import {
+  adminLogin,
+  adminLogout,
+  approveAdminPartner,
+  getAdminPartnerDetail,
+  getCategories,
+  getCities,
+  getServiceDetail,
+  getServices,
+  getStoredSession,
+  listAdminPartners,
+  rejectAdminPartner,
+  setApiBaseUrl,
+  subscribeAuth,
+} from '../lib/api';
 
 const AdminContext = createContext(null);
 
@@ -10,6 +26,20 @@ export function AdminProvider({ children }) {
   const [hydrated, setHydrated] = useState(false);
   const [toasts, setToasts] = useState([]);
   const saveTimer = useRef(null);
+
+  const [authSession, setAuthSession] = useState(() => getStoredSession());
+  const [lang, setLang] = useState('en');
+  const [categories, setCategories] = useState(CATEGORIES);
+  const [catalogStatus, setCatalogStatus] = useState('idle'); // idle | loading | live | error
+  const [catalogError, setCatalogError] = useState(null);
+
+  const [partnerQueue, setPartnerQueue] = useState({
+    items: [],
+    nextCursor: null,
+    status: 'submitted',
+    loading: false,
+    error: null,
+  });
 
   const notify = useCallback((message) => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -20,11 +50,25 @@ export function AdminProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    return subscribeAuth((session) => {
+      setAuthSession(session);
+    });
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
     loadAdminState().then((loaded) => {
       if (!mounted) return;
       if (loaded && loaded.bookings) {
-        setState((prev) => ({ ...prev, ...loaded }));
+        const nextSettings = {
+          ...SEED_STATE.settings,
+          ...(loaded.settings || {}),
+        };
+        if (nextSettings.apiBaseUrl === 'https://api.chillghar.pk/v1') {
+          nextSettings.apiBaseUrl = SEED_STATE.settings.apiBaseUrl;
+        }
+        setApiBaseUrl(nextSettings.apiBaseUrl);
+        setState((prev) => ({ ...prev, ...loaded, settings: nextSettings }));
       }
       setHydrated(true);
     });
@@ -32,6 +76,191 @@ export function AdminProvider({ children }) {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (state.settings?.apiBaseUrl) {
+      setApiBaseUrl(state.settings.apiBaseUrl);
+    }
+  }, [state.settings?.apiBaseUrl]);
+
+  const syncCatalog = useCallback(async (targetLang = lang) => {
+    setCatalogStatus('loading');
+    setCatalogError(null);
+    try {
+      const [apiCities, apiCats, apiServices] = await Promise.all([
+        getCities(targetLang),
+        getCategories(targetLang),
+        getServices(undefined, targetLang),
+      ]);
+
+      const serviceDetails = await Promise.all(
+        (apiServices || []).map((svc) =>
+          getServiceDetail(svc.slug, targetLang).catch(() => svc)
+        )
+      );
+
+      if (Array.isArray(apiCats) && apiCats.length > 0) {
+        setCategories(
+          apiCats.map((c) => ({
+            id: c.slug,
+            uuid: c.id,
+            name: c.name,
+            iconKey: c.icon_key,
+            serviceCount: c.service_count,
+          }))
+        );
+      }
+
+      setState((prev) => {
+        const nextCities =
+          Array.isArray(apiCities) && apiCities.length > 0
+            ? apiCities.map((c) => {
+                const existing = prev.cities.find(
+                  (ec) =>
+                    ec.id === c.slug ||
+                    ec.slug === c.slug ||
+                    ec.name.toLowerCase() === c.name.toLowerCase()
+                );
+                return {
+                  id: c.id,
+                  slug: c.slug,
+                  name: c.name,
+                  province: c.province,
+                  status: existing?.status || 'Live',
+                  areas: existing?.areas || [],
+                };
+              })
+            : prev.cities;
+
+        const nextServices =
+          serviceDetails.length > 0
+            ? serviceDetails.map((s) => {
+                const existing = prev.services.find((es) => es.slug === s.slug);
+                return {
+                  id: s.id,
+                  slug: s.slug,
+                  category: s.category_slug,
+                  name: s.name,
+                  fulfilment: s.fulfilment,
+                  locationLabel: s.location_label,
+                  duration: s.duration,
+                  inclusions: s.inclusions || [],
+                  rating: s.rating,
+                  active: existing ? existing.active : true,
+                  packages: (s.packages || []).map((p) => ({
+                    id: p.id || p.slug,
+                    slug: p.slug,
+                    name: p.name,
+                    description: p.description,
+                    price: Math.round((p.price?.amount_paisa || 0) / 100),
+                    priceDisplay: p.price?.display,
+                  })),
+                };
+              })
+            : prev.services;
+
+        return { ...prev, cities: nextCities, services: nextServices };
+      });
+
+      setCatalogStatus('live');
+      return true;
+    } catch (err) {
+      setCatalogStatus('error');
+      setCatalogError(err?.message || 'Unable to reach Chill Ghar API');
+      return false;
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = setTimeout(() => {
+      syncCatalog(lang);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [hydrated, lang, syncCatalog]);
+
+  const fetchPartnerApplications = useCallback(
+    async ({ status = 'submitted', cursor = null, append = false } = {}) => {
+      if (!getStoredSession()?.access_token) {
+        setPartnerQueue((prev) => ({
+          ...prev,
+          status,
+          items: [],
+          nextCursor: null,
+          loading: false,
+          error: null,
+        }));
+        return;
+      }
+      setPartnerQueue((prev) => ({ ...prev, status, loading: true, error: null }));
+      try {
+        const res = await listAdminPartners({ status, limit: 20, cursor });
+        setPartnerQueue((prev) => ({
+          status,
+          items: append ? [...prev.items, ...(res?.items || [])] : res?.items || [],
+          nextCursor: res?.next_cursor || null,
+          loading: false,
+          error: null,
+        }));
+      } catch (err) {
+        setPartnerQueue((prev) => ({
+          ...prev,
+          loading: false,
+          error: err?.message || 'Failed to load partner applications',
+        }));
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!authSession?.access_token) return;
+    const timer = setTimeout(() => {
+      fetchPartnerApplications({ status: partnerQueue.status });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [authSession?.access_token, fetchPartnerApplications, partnerQueue.status]);
+
+  const loginAdmin = async (email, password) => {
+    const session = await adminLogin(email, password);
+    notify(`Signed in as ${email}`);
+    await fetchPartnerApplications({ status: 'submitted' });
+    return session;
+  };
+
+  const logoutAdmin = async () => {
+    await adminLogout();
+    setPartnerQueue({
+      items: [],
+      nextCursor: null,
+      status: 'submitted',
+      loading: false,
+      error: null,
+    });
+    notify('Signed out from Admin API');
+  };
+
+  const fetchPartnerDetail = useCallback(async (id) => {
+    return getAdminPartnerDetail(id);
+  }, []);
+
+  const approvePartnerApplication = useCallback(
+    async (id) => {
+      await approveAdminPartner(id);
+      notify('Partner application approved');
+      await fetchPartnerApplications({ status: partnerQueue.status });
+    },
+    [fetchPartnerApplications, notify, partnerQueue.status]
+  );
+
+  const rejectPartnerApplication = useCallback(
+    async (id, reason) => {
+      await rejectAdminPartner(id, reason);
+      notify('Partner application rejected');
+      await fetchPartnerApplications({ status: partnerQueue.status });
+    },
+    [fetchPartnerApplications, notify, partnerQueue.status]
+  );
 
   useEffect(() => {
     if (!hydrated) return;
@@ -239,6 +468,20 @@ export function AdminProvider({ children }) {
         updateLocalityStatus,
         updateSettings,
         resetDemoData,
+        authSession,
+        loginAdmin,
+        logoutAdmin,
+        lang,
+        setLang,
+        categories,
+        catalogStatus,
+        catalogError,
+        syncCatalog,
+        partnerQueue,
+        fetchPartnerApplications,
+        fetchPartnerDetail,
+        approvePartnerApplication,
+        rejectPartnerApplication,
       }}
     >
       {children}

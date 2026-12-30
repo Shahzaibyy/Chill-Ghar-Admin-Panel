@@ -1,10 +1,20 @@
 import { useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { useAdmin } from '../context/AdminContext';
-import { CATEGORIES } from '../data/catalog';
 import { pkr } from '../lib/format';
 
 export default function ServicesCatalog({ search }) {
-  const { state, toggleServiceActive, updatePackagePrice } = useAdmin();
+  const {
+    state,
+    categories,
+    catalogStatus,
+    catalogError,
+    lang,
+    setLang,
+    syncCatalog,
+    toggleServiceActive,
+    updatePackagePrice,
+  } = useAdmin();
   const [catFilter, setCatFilter] = useState('all');
   const [editing, setEditing] = useState(null); // { slug, pkgId, value }
 
@@ -21,8 +31,43 @@ export default function ServicesCatalog({ search }) {
         <div>
           <h1>Services & Pricing</h1>
           <p>
-            {state.services.length} services across {CATEGORIES.length} categories. Edit flat PKR visit prices or pause availability.
+            {state.services.length} services across {categories.length} categories. Edit flat PKR visit prices or pause availability.
           </p>
+        </div>
+        <div className="page-head__actions">
+          <span
+            className={`badge ${catalogStatus === 'live' ? 'badge--ok' : 'badge--sun'}`}
+            title={catalogError || undefined}
+          >
+            {catalogStatus === 'live'
+              ? 'Live API'
+              : catalogStatus === 'loading'
+              ? 'Syncing...'
+              : 'Local Seed'}
+          </span>
+          <div className="lang-pill" role="group" aria-label="Catalogue language">
+            <button
+              type="button"
+              className={`lang-pill__btn ${lang === 'en' ? 'is-active' : ''}`}
+              onClick={() => setLang('en')}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              className={`lang-pill__btn ${lang === 'ur' ? 'is-active' : ''}`}
+              onClick={() => setLang('ur')}
+            >
+              UR
+            </button>
+          </div>
+          <button
+            className="btn btn--ghost btn--sm"
+            onClick={() => syncCatalog(lang)}
+            disabled={catalogStatus === 'loading'}
+          >
+            <RefreshCw size={14} className={catalogStatus === 'loading' ? 'spin' : ''} /> Sync
+          </button>
         </div>
       </div>
 
@@ -33,7 +78,7 @@ export default function ServicesCatalog({ search }) {
         >
           All ({state.services.length})
         </button>
-        {CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <button
             key={c.id}
             className={`chip ${catFilter === c.id ? 'is-active' : ''}`}
@@ -57,7 +102,7 @@ export default function ServicesCatalog({ search }) {
             </thead>
             <tbody>
               {filtered.map((s) => {
-                const cat = CATEGORIES.find((c) => c.id === s.category);
+                const cat = categories.find((c) => c.id === s.category);
                 return (
                   <tr key={s.slug}>
                     <td>

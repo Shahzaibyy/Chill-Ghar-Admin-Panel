@@ -268,7 +268,7 @@ export const SEED_STATE = {
     whatsappNumber: '923000000000',
     weeklyDiscountPct: 10,
     monthlyDiscountPct: 5,
-    apiBaseUrl: 'https://api.chillghar.pk/v1',
+    apiBaseUrl: 'https://chillghar-be-1.onrender.com/api/v1',
     requireSafetyCode: true,
     autoAssignEnabled: false,
   },

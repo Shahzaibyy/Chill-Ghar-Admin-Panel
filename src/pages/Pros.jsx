@@ -1,11 +1,21 @@
 import { useState } from 'react';
-import { Check, Plus, ShieldCheck, Star, X } from 'lucide-react';
+import { Check, Eye, Lock, LogIn, Plus, RefreshCw, ShieldCheck, Star, X } from 'lucide-react';
 import { useAdmin } from '../context/AdminContext';
+import PartnerApplicationModal from '../components/PartnerApplicationModal';
 
-export default function Pros({ search, cityFilter }) {
-  const { state, addPro, updatePro, reviewApplication } = useAdmin();
+export default function Pros({ search, cityFilter, onOpenLogin }) {
+  const {
+    state,
+    addPro,
+    updatePro,
+    reviewApplication,
+    authSession,
+    partnerQueue,
+    fetchPartnerApplications,
+  } = useAdmin();
   const [tab, setTab] = useState('directory');
   const [showAdd, setShowAdd] = useState(false);
+  const [selectedPartnerId, setSelectedPartnerId] = useState(null);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -24,7 +34,9 @@ export default function Pros({ search, cityFilter }) {
     );
   });
 
-  const pendingApps = state.proApplications.filter((a) => a.status === 'pending');
+  const pendingApps = authSession
+    ? (partnerQueue.status === 'submitted' ? partnerQueue.items.length : 0)
+    : state.proApplications.filter((a) => a.status === 'pending').length;
 
   const handleAddPro = (e) => {
     e.preventDefault();
@@ -134,70 +146,220 @@ export default function Pros({ search, cityFilter }) {
             </table>
           </div>
         </div>
-      ) : (
-        <div className="card">
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Applicant</th>
-                  <th>City & Area</th>
-                  <th>Skill & Experience</th>
-                  <th>CNIC</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.proApplications.map((app) => (
-                  <tr key={app.id}>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{app.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{app.phone}</div>
-                    </td>
-                    <td>{app.area}, {app.city}</td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{app.skill}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>{app.experience}</div>
-                    </td>
-                    <td><span className="badge">{app.cnicStatus}</span></td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          app.status === 'approved'
-                            ? 'badge--ok'
-                            : app.status === 'rejected'
-                            ? 'badge--coral'
-                            : 'badge--sun'
-                        }`}
-                      >
-                        {app.status}
-                      </span>
-                    </td>
-                    <td>
-                      {app.status === 'pending' && (
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button
-                            className="btn btn--ok btn--sm"
-                            onClick={() => reviewApplication(app.id, 'approved')}
-                          >
-                            <Check size={13} /> Approve
-                          </button>
-                          <button
-                            className="btn btn--danger btn--sm"
-                            onClick={() => reviewApplication(app.id, 'rejected')}
-                          >
-                            <X size={13} /> Reject
-                          </button>
-                        </div>
-                      )}
-                    </td>
+      ) : authSession ? (
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div className="filter-bar" style={{ justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {['submitted', 'approved', 'rejected', 'draft'].map((st) => (
+                <button
+                  key={st}
+                  className={`chip ${partnerQueue.status === st ? 'is-active' : ''}`}
+                  style={{ textTransform: 'capitalize' }}
+                  onClick={() => fetchPartnerApplications({ status: st })}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+            <button
+              className="btn btn--ghost btn--sm"
+              onClick={() => fetchPartnerApplications({ status: partnerQueue.status })}
+              disabled={partnerQueue.loading}
+            >
+              <RefreshCw size={14} className={partnerQueue.loading ? 'spin' : ''} />
+              {partnerQueue.loading ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
+
+          {partnerQueue.error && (
+            <div className="alert-error" role="alert">
+              {partnerQueue.error}
+            </div>
+          )}
+
+          <div className="card">
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Applicant</th>
+                    <th>City</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {partnerQueue.loading && partnerQueue.items.length === 0 && (
+                    <tr>
+                      <td colSpan={5} style={{ padding: 20 }}>
+                        <div style={{ display: 'grid', gap: 10 }}>
+                          <div className="skeleton" style={{ height: 36 }} />
+                          <div className="skeleton" style={{ height: 36 }} />
+                          <div className="skeleton" style={{ height: 36 }} />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  {partnerQueue.items.length === 0 && !partnerQueue.loading && (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
+                        No <strong>{partnerQueue.status}</strong> partner applications found.
+                      </td>
+                    </tr>
+                  )}
+                  {partnerQueue.items.map((app) => (
+                    <tr
+                      key={app.id}
+                      className="table-row--clickable"
+                      onClick={() => setSelectedPartnerId(app.id)}
+                    >
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{app.full_name || 'Unnamed Applicant'}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{app.phone_masked}</div>
+                      </td>
+                      <td>{app.city || '—'}</td>
+                      <td style={{ fontSize: 12.5, color: 'var(--text-soft)' }}>
+                        {app.submitted_at ? new Date(app.submitted_at).toLocaleString() : '—'}
+                      </td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            app.status === 'approved'
+                              ? 'badge--ok'
+                              : app.status === 'rejected'
+                              ? 'badge--coral'
+                              : 'badge--sun'
+                          }`}
+                        >
+                          {app.status}
+                        </span>
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <button
+                          className="btn btn--ghost btn--sm"
+                          onClick={() => setSelectedPartnerId(app.id)}
+                        >
+                          <Eye size={13} /> Review
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {partnerQueue.nextCursor && (
+              <div style={{ padding: 14, textAlign: 'center', borderTop: '1px solid var(--line)' }}>
+                <button
+                  className="btn btn--ghost btn--sm"
+                  disabled={partnerQueue.loading}
+                  onClick={() =>
+                    fetchPartnerApplications({
+                      status: partnerQueue.status,
+                      cursor: partnerQueue.nextCursor,
+                      append: true,
+                    })
+                  }
+                >
+                  {partnerQueue.loading ? 'Loading...' : 'Load More Applications'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div className="api-connect-banner">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="icon-pill">
+                <Lock size={16} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Connect to Live Partner Queue</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-soft)' }}>
+                  Sign in with your staff admin credentials to review live CNIC documents, contacts &amp; approve/reject applications.
+                </div>
+              </div>
+            </div>
+            {onOpenLogin && (
+              <button className="btn btn--sm" onClick={onOpenLogin}>
+                <LogIn size={14} /> Staff Sign In
+              </button>
+            )}
+          </div>
+
+          <div className="card">
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Applicant</th>
+                    <th>City & Area</th>
+                    <th>Skill & Experience</th>
+                    <th>CNIC</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.proApplications.map((app) => (
+                    <tr key={app.id}>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{app.name}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{app.phone}</div>
+                      </td>
+                      <td>{app.area}, {app.city}</td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{app.skill}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>{app.experience}</div>
+                      </td>
+                      <td><span className="badge">{app.cnicStatus}</span></td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            app.status === 'approved'
+                              ? 'badge--ok'
+                              : app.status === 'rejected'
+                              ? 'badge--coral'
+                              : 'badge--sun'
+                          }`}
+                        >
+                          {app.status}
+                        </span>
+                      </td>
+                      <td>
+                        {app.status === 'pending' && (
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              className="btn btn--ok btn--sm"
+                              onClick={() => reviewApplication(app.id, 'approved')}
+                            >
+                              <Check size={13} /> Approve
+                            </button>
+                            <button
+                              className="btn btn--danger btn--sm"
+                              onClick={() => reviewApplication(app.id, 'rejected')}
+                            >
+                              <X size={13} /> Reject
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedPartnerId && (
+        <PartnerApplicationModal
+          partnerId={selectedPartnerId}
+          onClose={() => setSelectedPartnerId(null)}
+        />
       )}
 
       {showAdd && (
